@@ -39,6 +39,59 @@ class CheckerTests(unittest.TestCase):
                 self.assertEqual(result.evidence, reference)
                 self.assertIn(expected_reason, result.reason)
 
+    def test_multi_number_policy_uses_the_relevant_clause(self):
+        reference = "Refunds take 30 days and exchanges take 14 days."
+        cases = [
+            ("Refunds take 30 days.", "supported"),
+            ("Exchanges take 14 days.", "supported"),
+            ("Refunds take 14 days.", "unsupported"),
+            ("Exchanges take 30 days.", "unsupported"),
+        ]
+        for answer, expected in cases:
+            with self.subTest(answer=answer):
+                result = check_answer(reference, answer)[0]
+                self.assertEqual(result.verdict, expected)
+                self.assertEqual(result.evidence, reference)
+                if expected == "unsupported":
+                    self.assertIn("Numeric/unit mismatch", result.reason)
+
+        longer_reference = reference + " Refunds take 30 days for premium users."
+        result = check_answer(longer_reference, "Refunds take 30 days.")[0]
+        self.assertEqual(result.verdict, "supported")
+        self.assertEqual(result.evidence, reference)
+
+    def test_claim_coverage_and_approximate_matches(self):
+        result = check_answer("Customers can return unopened items.", "Customers can return items.")[0]
+        self.assertEqual(result.verdict, "partial")
+        self.assertIn("100%", result.reason)
+        self.assertIn("unopened", result.reason)
+
+        reference = "Refunds are processed using the original payment method."
+        result = check_answer(reference, "Refunds are processsed using the original payment method.")[0]
+        self.assertEqual(result.verdict, "partial")
+        self.assertIn("processsed ~ processed", result.reason)
+
+        result = check_answer("Customers can return items to stores.", "Stores can return items to customers.")[0]
+        self.assertEqual(result.verdict, "partial")
+
+    def test_section_context_prevents_cross_platform_number_match(self):
+        reference = (
+            "Google Play refunds\n"
+            "Eligible refunds take 10 business days.\n\n"
+            "Web refunds\n"
+            "Eligible refunds take 5-7 business days."
+        )
+        result = check_answer(reference, "Web refunds take 10 business days.")[0]
+        self.assertEqual(result.verdict, "unsupported")
+        self.assertEqual(result.evidence, "Eligible refunds take 5-7 business days.")
+        self.assertIn("Numeric/unit mismatch", result.reason)
+        self.assertIn("Policy section: Web refunds", result.reason)
+
+        result = check_answer(reference, "Google Play refunds take 10 business days.")[0]
+        self.assertIn(result.verdict, {"supported", "partial"})
+        self.assertEqual(result.evidence, "Eligible refunds take 10 business days.")
+        self.assertIn("Policy section: Google Play refunds", result.reason)
+
 
 if __name__ == "__main__":
     unittest.main()
