@@ -22,6 +22,8 @@ Run the tests:
 uv run python -m unittest -v
 ```
 
+Without uv, use Python 3.11 or later directly with `python3 checker.py --examples` and `python3 -m unittest -v`.
+
 You can also import `check_answer(reference, answer)` directly from `checker.py`.
 
 ### Optional semantic verification
@@ -88,4 +90,8 @@ NLI correctly supports the receipt paraphrase and the platform-specific refund e
 
 The checker favors conservative matches. For example, a policy saying "Returns are allowed for 30 days" will fail to support "You have a month to send your purchase back." It recognizes digits and common policy units, but does not convert units or interpret written-out numbers. Numeric clause selection relies on distinct shared topic words, so ambiguous or grammatically complex sentences may still be flagged. Its polarity markers catch explicit differences, but cannot reliably determine their grammatical scope. It may also split clauses incorrectly, misidentify a short unpunctuated line as a heading, miss cross-sentence exceptions, or conflate the meanings of `may` and `can`.
 
-I kept the default scoring deterministic and dependency-free so each verdict can be traced to matched words, numeric anchors, and polarity markers. The optional NLI backend improves semantic understanding on this evaluation set. I would evaluate it against more paraphrases, negations, numerical changes, conditions and exceptions on an independent test set, and improve anchor scoping, before relying on its verdicts.
+I kept the default scoring deterministic and dependency-free so each verdict can be traced to matched words, numeric anchors, and polarity markers.
+
+## What I'd change
+
+My first improvement would be to scope numeric and polarity anchors to the relevant clause, so a separate restriction or deadline does not cause a valid claim to be rejected. I would measure the improvement on an independent test set of paraphrases, negations, numerical changes, conditions and exceptions.
