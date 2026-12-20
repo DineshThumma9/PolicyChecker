@@ -53,11 +53,11 @@ Every verdict includes a reason. Partial means the policy and claim have similar
 uv run evaluate.py
 ```
 
-The evaluation uses the saved OpenAI Help Center article *How do I request a refund for my ChatGPT subscription?* (`OpenAI.pdf`, printed December 20, 2026). `evaluation/reference.txt` is an extracted snapshot of the article, with print headers, navigation and related articles removed and wrapped lines joined. The evaluator runs offline using this text fixture, so PDF-processing software is unnecessary at runtime.
+The evaluation uses a snapshot of the OpenAI Help Center article [How do I request a refund for my ChatGPT subscription?](https://help.openai.com/en/articles/7232895), printed on December 20, 2026. `evaluation/reference.txt` contains the extracted article text, with print headers, navigation and related articles removed and wrapped lines joined. This fixture is included in the repository, so the evaluator runs offline without the PDF or additional PDF-processing software.
 
 `evaluation/cases.json` contains 24 manually labeled single-claim cases, eight per class, covering direct matches, paraphrases, invented details, contradictions and regional or platform-specific conditions. Each case has a difficulty level, an expected label, a rationale and, where applicable, a source page. A partial ground-truth label means a supported assertion includes an additional unverified detail. An assertion that contradicts the policy or improperly generalizes an entitlement is unsupported.
 
-Measured results for the current checker:
+Measured results for the default lexical backend:
 
 | Expected label | Precision | Recall | F1 |
 | --- | ---: | ---: | ---: |
