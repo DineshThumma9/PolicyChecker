@@ -224,32 +224,45 @@ def mismatch_reason(claim: str, reference: str, claim_tokens: tuple[str, ...],
     return None
 
 
-def check_answer(reference: str, answer: str) -> list[Verdict]:
+def rank_evidence(claim: str, evidence: list[PolicySentence]):
+    """Rank policy sentences with their section and numeric-clause context."""
+    tokens = normalize(claim)
+    candidates = []
+    for passage in evidence:
+        scoped_words = normalize(numeric_scope(claim, passage.text))
+        heading_words = normalize(passage.heading)
+        candidates.append((passage, scoped_words, heading_words + scoped_words))
+    return sorted(
+        candidates,
+        key=lambda item: (
+            claim_coverage(tokens, item[2]),
+            item[1] == tokens,
+            claim_coverage(tokens, normalize(item[0].heading)),
+            similarity(tokens, item[2]),
+        ),
+        reverse=True,
+    )
+
+
+def check_answer(reference: str, answer: str, *, backend: str = "lexical") -> list[Verdict]:
     """Return a verdict and optional policy excerpt for each extracted claim."""
+    if backend == "nli":
+        from nli_checker import check_answer_nli
+
+        return check_answer_nli(reference, answer)
+    if backend != "lexical":
+        raise ValueError(f"Unknown backend: {backend}")
+
     evidence = index_reference(reference)
     results = []
     for claim in extract_claims(answer):
         tokens = normalize(claim)
-        candidates = []
-        for passage in evidence:
-            scoped_words = normalize(numeric_scope(claim, passage.text))
-            heading_words = normalize(passage.heading)
-            candidates.append((passage, scoped_words, heading_words + scoped_words))
-        closest = max(
-            candidates,
-            key=lambda item: (
-                claim_coverage(tokens, item[2]),
-                item[1] == tokens,
-                claim_coverage(tokens, normalize(item[0].heading)),
-                similarity(tokens, item[2]),
-            ),
-            default=None,
-        )
-        if closest is None:
+        candidates = rank_evidence(claim, evidence)
+        if not candidates:
             results.append(Verdict(claim, "unsupported", None, "The reference contains no policy sentences."))
             continue
 
-        passage, scoped_words, context_words = closest
+        passage, scoped_words, context_words = candidates[0]
         sentence = passage.text
         words = normalize(sentence)
         claim_terms = content_words(tokens)
@@ -287,17 +300,18 @@ def main() -> None:
     parser.add_argument("--reference", type=Path, help="Path to the policy text file")
     parser.add_argument("--answer", type=Path, help="Path to the answer text file")
     parser.add_argument("--examples", action="store_true", help="Run the included examples")
+    parser.add_argument("--backend", choices=("lexical", "nli"), default="lexical", help="Verification backend")
     args = parser.parse_args()
 
     if args.examples and not (args.reference or args.answer):
         examples = json.loads(Path(__file__).with_name("examples.json").read_text(encoding="utf-8"))
         output = {
-            case["name"]: [asdict(result) for result in check_answer(case["reference"], case["answer"])]
+            case["name"]: [asdict(result) for result in check_answer(case["reference"], case["answer"], backend=args.backend)]
             for case in examples
         }
     elif args.reference and args.answer and not args.examples:
         output = [asdict(result) for result in check_answer(
-            args.reference.read_text(encoding="utf-8"), args.answer.read_text(encoding="utf-8")
+            args.reference.read_text(encoding="utf-8"), args.answer.read_text(encoding="utf-8"), backend=args.backend
         )]
     else:
         parser.error("provide --reference and --answer, or use --examples")

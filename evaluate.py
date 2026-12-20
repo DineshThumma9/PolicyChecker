@@ -1,5 +1,6 @@
 """Measure claim-level classification against manually labeled PDF-derived cases."""
 
+import argparse
 import json
 from collections import Counter
 from pathlib import Path
@@ -16,6 +17,9 @@ def divide(numerator: int | float, denominator: int | float) -> float:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--backend", choices=("lexical", "nli"), default="lexical")
+    args = parser.parse_args()
     reference = (DATA_DIR / "reference.txt").read_text(encoding="utf-8")
     cases = json.loads((DATA_DIR / "cases.json").read_text(encoding="utf-8"))
     confusion = {label: Counter() for label in LABELS}
@@ -24,7 +28,7 @@ def main() -> None:
     failures = []
 
     for case in cases:
-        results = check_answer(reference, case["claim"])
+        results = check_answer(reference, case["claim"], backend=args.backend)
         if len(results) != 1:
             raise ValueError(f"Case {case['id']} must contain exactly one extracted claim, got {len(results)}")
         result = results[0]
@@ -37,6 +41,7 @@ def main() -> None:
         else:
             failures.append((case, result))
 
+    print(f"Backend: {args.backend}")
     print(f"Accuracy: {len(cases) - len(failures)}/{len(cases)} ({divide(len(cases) - len(failures), len(cases)):.1%})")
     print(f"{'Label':<13} {'Precision':>10} {'Recall':>10} {'F1':>10} {'Count':>7}")
     f1_scores = []

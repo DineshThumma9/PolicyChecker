@@ -24,6 +24,19 @@ uv run python -m unittest -v
 
 You can also import `check_answer(reference, answer)` directly from `checker.py`.
 
+### Optional semantic verification
+
+The default checker requires only the Python standard library. To try a local NLI model using ONNX Runtime on the CPU, run:
+
+```sh
+uv run --extra nli checker.py --backend nli --examples
+uv run --extra nli evaluate.py --backend nli
+```
+
+The first run downloads the quantized [DeBERTa NLI model](https://huggingface.co/cross-encoder/nli-deberta-v3-small) (Apache 2.0, approximately 173 MB) and its tokenizer. After the initial download it can run offline. No paid API or GPU is required.
+
+The semantic backend uses the same section-aware retrieval and checks up to three passages per claim. A distinct section mentioned in the claim restricts retrieval to that section. Explicit numeric and polarity conflicts still prevent support. An entailment score of at least 75% can establish a supported verdict, while a contradiction score of at least 70% can flag an unsupported claim. Inconclusive scores with strong lexical coverage receive partial verdicts. These thresholds are heuristic confidence cutoffs.
+
 ## How it works
 
 1. Separate the policy into sentences, retaining the nearest preceding short section heading as context. Extract claims from the answer using sentence boundaries, semicolons and comma-separated conjunctions.
@@ -56,8 +69,23 @@ Overall accuracy is **54.2% (13/24)** and macro F1 is **53.9%**, up from 45.8% a
 
 The section-aware version correctly rejects the Google Play processing estimate when it is applied to web refunds. Correct platform-specific paraphrases still receive partial verdicts because their wording differs from the policy. Another notable error is flagging a faithful receipt paraphrase as unsupported. The evaluation script prints the complete confusion matrix and every incorrect verdict for inspection.
 
+### NLI comparison
+
+The quantized model was evaluated on exactly the same 24 cases, using the CPU backend and cached model files.
+
+| Metric | Lexical | NLI |
+| --- | ---: | ---: |
+| Accuracy | 54.2% (13/24) | 79.2% (19/24) |
+| Macro F1 | 53.9% | 79.6% |
+| Supported precision | 100.0% | 100.0% |
+| Supported recall | 37.5% | 87.5% |
+| Hard-case accuracy | 30.0% (3/10) | 60.0% (6/10) |
+| False supported verdicts | 0 | 0 |
+
+NLI correctly supports the receipt paraphrase and the platform-specific refund estimates. Its remaining errors illustrate the limits of combining a semantic model with rigid anchor checks. A sentence containing an unrelated negation causes one valid claim to be rejected, and two partially supported claims with invented numeric or negative details are rejected entirely. Two overly broad claims about refund eligibility are flagged as partial. The model's confidence scores are uncalibrated, and the comparison uses a small, hand-written dataset rather than an independent generalization benchmark.
+
 ## Limitations
 
 The checker favors conservative matches. For example, a policy saying "Returns are allowed for 30 days" will fail to support "You have a month to send your purchase back." It recognizes digits and common policy units, but does not convert units or interpret written-out numbers. Numeric clause selection relies on distinct shared topic words, so ambiguous or grammatically complex sentences may still be flagged. Its polarity markers catch explicit differences, but cannot reliably determine their grammatical scope. It may also split clauses incorrectly, misidentify a short unpunctuated line as a heading, miss cross-sentence exceptions, or conflate the meanings of `may` and `can`.
 
-I kept the scoring deterministic and dependency-free so each verdict can be traced to matched words, numeric anchors, and polarity markers. A pretrained natural language inference model could improve semantic understanding. I would evaluate it against more paraphrases, negations, numerical changes, conditions and exceptions before relying on its verdicts.
+I kept the default scoring deterministic and dependency-free so each verdict can be traced to matched words, numeric anchors, and polarity markers. The optional NLI backend improves semantic understanding on this evaluation set. I would evaluate it against more paraphrases, negations, numerical changes, conditions and exceptions on an independent test set, and improve anchor scoping, before relying on its verdicts.
