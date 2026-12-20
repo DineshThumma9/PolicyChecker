@@ -1,0 +1,20 @@
+[
+  {
+    "name": "supported",
+    "reference": "Customers may return unopened items within 30 days. Refunds are issued to the original payment method.",
+    "answer": "Customers can return unopened items within 30 days. Refunds are issued to the original payment method.",
+    "expected": ["supported", "supported"]
+  },
+  {
+    "name": "unsupported",
+    "reference": "Refunds are issued within 5 business days.",
+    "answer": "Refunds are issued within 2 business days.",
+    "expected": ["unsupported"]
+  },
+  {
+    "name": "in_between",
+    "reference": "Customers may return unopened items within 30 days. Refunds are issued to the original payment method.",
+    "answer": "Customers can return unopened items within 30 days. Refunds are automatically issued to the original payment method.",
+    "expected": ["supported", "partial"]
+  }
+]
